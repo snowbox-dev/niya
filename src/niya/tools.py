@@ -46,3 +46,6 @@ def web_search(query):
 def run_tool(name, tool_input):
     if name == "web_search":
         return web_search(tool_input["query"])
+
+    # 模型偶爾會要求菜單上沒有的工具。丟出錯誤，讓呼叫的人把這件事告訴模型
+    raise ValueError("沒有這個工具：" + name)

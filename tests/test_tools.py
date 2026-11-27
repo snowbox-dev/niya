@@ -1,3 +1,5 @@
+import pytest
+
 from niya import tools
 
 
@@ -15,6 +17,12 @@ def test_run_tool_calls_web_search(monkeypatch):
 
     assert searched == ["python"]
     assert result == "假的搜尋結果"
+
+
+# 模型要求菜單上沒有的工具：要丟出錯誤，不能默默回傳空的結果
+def test_run_tool_rejects_unknown_tool():
+    with pytest.raises(ValueError):
+        tools.run_tool("不存在的工具", {})
 
 
 # 菜單上的每個工具，都要有模型需要的三樣東西
