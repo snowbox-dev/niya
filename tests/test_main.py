@@ -106,6 +106,33 @@ def test_keeps_looping_until_model_stops_asking(monkeypatch):
     assert queries == ["第一次", "第二次"]
 
 
+# 工具執行失敗：程式不能當掉，要把錯誤訊息交回給模型，模型照樣能回答
+def test_tool_error_is_sent_back_to_model(monkeypatch):
+    fake_model(monkeypatch, [tool_reply("toolu_1", "天氣"), text_reply("我查不到")])
+
+    def broken_run_tool(_name, _tool_input):
+        raise RuntimeError("沒有網路")
+
+    monkeypatch.setattr(main, "run_tool", broken_run_tool)
+
+    conversation = Conversation()
+
+    answer = main.ask(conversation, "今天天氣如何？")
+
+    assert answer == "我查不到"
+    assert conversation.messages[2] == {
+        "role": "user",
+        "content": [
+            {
+                "type": "tool_result",
+                "tool_use_id": "toolu_1",
+                "content": "工具執行失敗：RuntimeError: 沒有網路",
+                "is_error": True,
+            }
+        ],
+    }
+
+
 # 第二次問話時，寄給模型的紀錄要包含第一輪的對話
 def test_remembers_earlier_turns(monkeypatch):
     fake_model(monkeypatch, [text_reply("你好，小雪"), text_reply("你叫小雪")])

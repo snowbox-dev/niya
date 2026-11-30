@@ -74,13 +74,29 @@ def ask(conversation, question):
                     + json.dumps(block["input"], ensure_ascii=False)
                     + "）"
                 )
-                tool_results.append(
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": block["id"],
-                        "content": run_tool(block["name"], block["input"]),
-                    }
-                )
+                tool_result = {
+                    "type": "tool_result",
+                    "tool_use_id": block["id"],
+                }
+
+                # 工具可能會失敗（沒網路、搜尋額度用完…）。失敗時不讓程式當掉，
+                # 而是把錯誤訊息當成工具結果交回給模型，讓它自己決定接下來怎麼辦。
+                # except Exception 接得住一般的錯誤，但不會攔下 Ctrl+C
+                try:
+                    tool_result["content"] = run_tool(block["name"], block["input"])
+                except Exception as error:
+                    # 錯誤的種類加上說明，例如「HTTPError: HTTP Error 429: Too Many Requests」
+                    message = type(error).__name__ + ": " + str(error)
+                    print("（工具出錯：" + message + "）")
+
+                    # exc_info=True：把錯誤發生在哪一行的完整經過也寫進 log
+                    logger.debug("工具 " + block["name"] + " 出錯", exc_info=True)
+
+                    tool_result["content"] = "工具執行失敗：" + message
+                    # 告訴模型這個結果是錯誤訊息，不是工具正常的結果
+                    tool_result["is_error"] = True
+
+                tool_results.append(tool_result)
 
         conversation.add_tool_results(tool_results)
 
